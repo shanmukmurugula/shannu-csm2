@@ -1,0 +1,24 @@
+{
+  "name": "claude",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shanmukmurugula/shannu-csm2.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/shanmukmurugula/shannu-csm2/issues"
+  },
+  "homepage": "https://github.com/shanmukmurugula/shannu-csm2#readme",
+  "dependencies": {
+    "resend": "^6.43.1"
+  }
+}

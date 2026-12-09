@@ -1495,7 +1495,7 @@
             const formError = document.getElementById('formError');
             const formSuccess = document.getElementById('formSuccess');
 
-            inquiryForm.addEventListener('submit', (e) => {
+            inquiryForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const name = document.getElementById('name').value.trim();
                 const email = document.getElementById('email').value.trim();
@@ -1507,9 +1507,34 @@
                     formError.classList.remove('hidden');
                     return;
                 }
+
                 formError.classList.add('hidden');
-                inquiryForm.classList.add('hidden');
-                formSuccess.classList.remove('hidden');
+
+                const submitBtn = inquiryForm.querySelector('button[type="submit"]');
+                const originalBtnText = submitBtn.innerHTML;
+                submitBtn.innerHTML = 'Transmitting...';
+                submitBtn.disabled = true;
+
+                try {
+                    const response = await fetch('/api/send-email', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name, email, service, vision })
+                    });
+                    const result = await response.json();
+
+                    if (response.ok && result.success) {
+                        inquiryForm.classList.add('hidden');
+                        formSuccess.classList.remove('hidden');
+                    } else {
+                        throw new Error(result.error || 'Server error');
+                    }
+                } catch (err) {
+                    formError.textContent = 'Transmission failed. Please try again or email us directly.';
+                    formError.classList.remove('hidden');
+                    submitBtn.innerHTML = originalBtnText;
+                    submitBtn.disabled = false;
+                }
             });
 
             document.getElementById('resetFormBtn').addEventListener('click', () => {

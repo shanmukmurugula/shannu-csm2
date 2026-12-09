@@ -43,12 +43,12 @@
     <style>
         :root {
             color-scheme: dark;
-            --bg-opacity: 0.56;
+            --bg-opacity: 0.62;
             --bg-blur: 0.5px;
             --bg-zoom: 1.08;
             --bg-pos-x: 50%;
-            --bg-pos-y: 24%;
-            --vignette-strength: 0.86;
+            --bg-pos-y: 18%;
+            --vignette-strength: 0.80;
         }
 
         body {
@@ -85,7 +85,7 @@
             object-fit: cover;
             object-position: var(--bg-pos-x) var(--bg-pos-y);
             opacity: var(--bg-opacity);
-            filter: blur(var(--bg-blur)) grayscale(75%) contrast(1.22) brightness(0.78);
+            filter: blur(var(--bg-blur)) grayscale(55%) contrast(1.18) brightness(0.88);
             animation: kenBurnsDrift 26s ease-in-out infinite;
             transition: filter 0.35s ease, opacity 0.2s ease, object-position 0.15s ease-out;
             will-change: transform;
@@ -93,7 +93,7 @@
 
         /* Cinema LUT Color Grade Presets */
         #bgPhotoImg.grade-noir {
-            filter: blur(var(--bg-blur)) grayscale(82%) contrast(1.26) brightness(0.76);
+            filter: blur(var(--bg-blur)) grayscale(50%) contrast(1.22) brightness(0.85);
         }
         #bgPhotoImg.grade-teal-orange {
             filter: blur(var(--bg-blur)) contrast(1.2) saturate(1.18) sepia(24%) hue-rotate(-14deg) brightness(0.78);
@@ -241,7 +241,7 @@
     <!-- LAYER 1: "CAMERA & ME" FULL-BLEED MOODY BACKGROUND PHOTO -->
     <div id="bgPhotoWrapper" aria-hidden="true">
         <img id="bgPhotoImg"
-             src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1920&q=85"
+             src="bg-photo.jpg"
              onerror="this.style.display='none'"
              alt="Shannu holding a cinema camera in dramatic low-key lighting"
              class="grade-noir">

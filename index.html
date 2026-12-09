@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHANNU // CSM2 — Camera & Me 3D Cinematic Portfolio</title>
+
+    <!-- Google Fonts: Syne (Display), Space Grotesk (Editorial Body), JetBrains Mono (Cinema HUD) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        obsidian: '#050505',
+                        surface: '#0C0C0E',
+                        borderline: '#1F1F23',
+                        crisp: '#F4F4F5',
+                        silver: '#8E8E93',
+                        gold: '#D4AF37',
+                        goldlight: '#F5D061',
+                        rec: '#E50914',
+                    },
+                    fontFamily: {
+                        display: ['Syne', 'sans-serif'],
+                        sans: ['Space Grotesk', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Three.js r128 CDN for Real-Time 3D WebGL Cinema Camera & Particles -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg-opacity: 0.56;
+            --bg-blur: 0.5px;
+            --bg-zoom: 1.08;
+            --bg-pos-x: 50%;
+            --bg-pos-y: 24%;
+            --vignette-strength: 0.86;
+        }
+
+        body {
+            background-color: #050505;
+            color: #F4F4F5;
+            font-family: 'Space Grotesk', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* =========================================================
+           LAYER 1: "CAMERA & ME" FULL-BLEED BACKGROUND + KEN BURNS
+        ========================================================== */
+        #bgPhotoWrapper {
+            position: fixed;
+            inset: -4%;
+            width: 108%;
+            height: 108%;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+            background: radial-gradient(circle at 60% 35%, #1d1810 0%, #09090b 55%, #050505 100%);
+            transition: transform 0.22s ease-out;
+        }
+
+        @keyframes kenBurnsDrift {
+            0%   { transform: scale(var(--bg-zoom)) translate3d(0%, 0%, 0); }
+            50%  { transform: scale(calc(var(--bg-zoom) + 0.05)) translate3d(-1.2%, -0.8%, 0); }
+            100% { transform: scale(var(--bg-zoom)) translate3d(0%, 0%, 0); }
+        }
+
+        #bgPhotoImg {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: var(--bg-pos-x) var(--bg-pos-y);
+            opacity: var(--bg-opacity);
+            filter: blur(var(--bg-blur)) grayscale(75%) contrast(1.22) brightness(0.78);
+            animation: kenBurnsDrift 26s ease-in-out infinite;
+            transition: filter 0.35s ease, opacity 0.2s ease, object-position 0.15s ease-out;
+            will-change: transform;
+        }
+
+        /* Cinema LUT Color Grade Presets */
+        #bgPhotoImg.grade-noir {
+            filter: blur(var(--bg-blur)) grayscale(82%) contrast(1.26) brightness(0.76);
+        }
+        #bgPhotoImg.grade-teal-orange {
+            filter: blur(var(--bg-blur)) contrast(1.2) saturate(1.18) sepia(24%) hue-rotate(-14deg) brightness(0.78);
+        }
+        #bgPhotoImg.grade-golden {
+            filter: blur(var(--bg-blur)) contrast(1.18) sepia(44%) saturate(1.35) brightness(0.8);
+        }
+        #bgPhotoImg.grade-mono {
+            filter: blur(var(--bg-blur)) grayscale(100%) contrast(1.42) brightness(0.7);
+        }
+
+        /* Deep Obsidian Radial Vignette over Photo */
+        #bgVignette {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse 72% 66% at 54% 40%, rgba(5, 5, 5, 0.12) 0%, rgba(5, 5, 5, var(--vignette-strength)) 80%, #050505 100%),
+                linear-gradient(to bottom, rgba(5,5,5,0.6) 0%, rgba(5,5,5,0.18) 38%, rgba(5,5,5,0.88) 88%, #050505 100%);
+        }
+
+        /* =========================================================
+           LAYER 2: FIXED FULL-SCREEN THREE.JS 3D WEBGL CANVAS
+        ========================================================== */
+        #webglCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 2;
+            pointer-events: none;
+            display: block;
+            transition: opacity 0.4s ease;
+        }
+
+        /* Subtle Animated SVG Film Grain */
+        .film-grain {
+            position: fixed;
+            inset: -50%;
+            width: 200%;
+            height: 200%;
+            pointer-events: none;
+            z-index: 60;
+            opacity: 0.036;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            animation: grainShift 0.45s steps(2) infinite;
+        }
+
+        @keyframes grainShift {
+            0% { transform: translate(0, 0); }
+            25% { transform: translate(-1.5%, 1.5%); }
+            50% { transform: translate(1.5%, -1%); }
+            75% { transform: translate(-1%, -1.5%); }
+            100% { transform: translate(1%, 1%); }
+        }
+
+        /* Recording Dot Pulse */
+        @keyframes recPulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 12px #E50914; }
+            50% { opacity: 0.25; box-shadow: 0 0 2px #E50914; }
+        }
+        .rec-dot {
+            animation: recPulse 1.3s ease-in-out infinite;
+        }
+
+        /* =========================================================
+           3D TILT CARDS WITH MOVING METALLIC GOLD SHEEN
+        ========================================================== */
+        .tilt-card {
+            position: relative;
+            transform-style: preserve-3d;
+            will-change: transform;
+            transition: transform 0.18s ease-out, border-color 0.35s ease, box-shadow 0.35s ease;
+            background: rgba(12, 12, 14, 0.78);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .tilt-card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            background: radial-gradient(
+                360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+                rgba(212, 175, 55, 0.18),
+                transparent 65%
+            );
+            z-index: 2;
+        }
+
+        .tilt-card:hover {
+            border-color: rgba(212, 175, 55, 0.5);
+            box-shadow: 0 24px 50px -20px rgba(212, 175, 55, 0.18);
+        }
+
+        .tilt-card:hover::before {
+            opacity: 1;
+        }
+
+        /* Scroll Reveal */
+        .reveal {
+            opacity: 0;
+            transform: translateY(24px);
+            transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Range Slider Styling for Director's Studio Controls */
+        input[type="range"].studio-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 4px;
+            border-radius: 999px;
+            background: #27272A;
+            outline: none;
+        }
+        input[type="range"].studio-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: #D4AF37;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.55);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #050505; }
+        ::-webkit-scrollbar-thumb { background: #1F1F23; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #D4AF37; }
+    </style>
+</head>
+<body class="bg-obsidian text-crisp antialiased selection:bg-gold/30 selection:text-crisp">
+
+    <!-- LAYER 1: "CAMERA & ME" FULL-BLEED MOODY BACKGROUND PHOTO -->
+    <div id="bgPhotoWrapper" aria-hidden="true">
+        <img id="bgPhotoImg"
+             src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1920&q=85"
+             onerror="this.style.display='none'"
+             alt="Shannu holding a cinema camera in dramatic low-key lighting"
+             class="grade-noir">
+    </div>
+    <div id="bgVignette" aria-hidden="true"></div>
+
+    <!-- LAYER 2: REAL THREE.JS 3D WEBGL CINEMA CAMERA & PARTICLES CANVAS -->
+    <canvas id="webglCanvas" aria-hidden="true"></canvas>
+
+    <!-- FILM GRAIN OVERLAY -->
+    <div class="film-grain" aria-hidden="true"></div>
+
+    <!-- =========================================================
+         MAIN CONTENT WRAPPER (ABOVE PHOTO & 3D CANVAS)
+    ========================================================== -->
+    <div class="relative z-10">
+
+        <!-- 1. STICKY MINIMALIST NAVBAR -->
+        <header id="navbar" class="fixed top-0 inset-x-0 z-50 transition-all duration-300 bg-obsidian/65 backdrop-blur-md border-b border-white/10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16 sm:h-20">
+                    <a href="#hero" class="flex items-center gap-3 group">
+                        <span class="w-2.5 h-2.5 rounded-full bg-gold group-hover:scale-125 transition-transform shadow-[0_0_12px_#D4AF37]"></span>
+                        <span class="font-display font-bold tracking-wider text-base sm:text-lg text-crisp">
+                            SHANNU <span class="text-gold font-mono font-normal text-sm">//</span> CSM2
+                        </span>
+                    </a>
+
+                    <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-silver">
+                        <a href="#services" class="hover:text-crisp transition-colors">Pillars</a>
+                        <a href="#work" class="hover:text-crisp transition-colors">Work</a>
+                        <a href="#impact" class="hover:text-crisp transition-colors">Impact</a>
+                        <a href="#contact" class="hover:text-crisp transition-colors">Contact</a>
+                    </nav>
+
+                    <div class="flex items-center gap-3">
+                        <a href="#contact" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-mono uppercase tracking-wider bg-gold/15 text-goldlight border border-gold/40 hover:bg-gold hover:text-obsidian transition-all duration-300">
+                            Book a Shoot
+                        </a>
+                        <button id="mobileMenuBtn" aria-label="Toggle Menu" class="md:hidden p-2.5 rounded-lg border border-white/15 text-crisp hover:border-gold/50 transition-colors">
+                            <svg id="menuIconOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7h16M4 12h16M4 17h16"/>
+                            </svg>
+                            <svg id="menuIconClose" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile Dropdown -->
+            <div id="mobileMenu" class="hidden md:hidden bg-surface/95 backdrop-blur-xl border-b border-white/10">
+                <div class="px-6 py-5 flex flex-col gap-4 text-sm font-medium text-silver">
+                    <a href="#services" class="mobile-link py-1 hover:text-crisp">Pillars</a>
+                    <a href="#work" class="mobile-link py-1 hover:text-crisp">Selected Work</a>
+                    <a href="#impact" class="mobile-link py-1 hover:text-crisp">Impact &amp; Stack</a>
+                    <a href="#contact" class="mobile-link py-1 hover:text-crisp">Contact</a>
+                    <a href="#contact" class="mobile-link mt-2 inline-flex justify-center items-center px-4 py-3 rounded-xl text-xs font-mono uppercase tracking-wider bg-gold text-obsidian font-semibold">
+                        Book a Shoot
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- =========================================================
+             2. FULL-VIEWPORT 3D CINEMATIC HERO
+        ========================================================== -->
+        <section id="hero" class="relative min-h-screen flex items-center justify-center pt-24 pb-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
+            <!-- Viewfinder Corner Crop Marks & Cinema HUD -->
+            <div class="pointer-events-none absolute inset-4 sm:inset-8 lg:inset-12 z-10">
+                <div class="absolute top-0 left-0 w-7 h-7 border-t-2 border-l-2 border-crisp/30"></div>
+                <div class="absolute top-0 right-0 w-7 h-7 border-t-2 border-r-2 border-crisp/30"></div>
+                <div class="absolute bottom-0 left-0 w-7 h-7 border-b-2 border-l-2 border-crisp/30"></div>
+                <div class="absolute bottom-0 right-0 w-7 h-7 border-b-2 border-r-2 border-crisp/30"></div>
+
+                <!-- Top HUD -->
+                <div class="absolute top-3 left-10 right-10 flex items-center justify-between font-mono text-[10px] sm:text-xs text-silver/90 tracking-widest uppercase">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2 h-2 rounded-full bg-rec rec-dot"></span>
+                        <span class="text-crisp font-semibold">REC</span>
+                        <span class="hidden sm:inline text-white/20">|</span>
+                        <span id="smpteClock" class="text-goldlight">00:00:00:00</span>
+                    </div>
+                    <div class="flex items-center gap-3 sm:gap-4">
+                        <span class="hidden md:inline">35MM // F1.4 // 4K RAW</span>
+                        <button id="hudUploadTrigger" type="button" class="pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-obsidian/70 border border-gold/40 text-goldlight hover:bg-gold hover:text-obsidian transition-colors text-[10px] tracking-wider">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3" stroke-width="2"/></svg>
+                            Swap BG Photo
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bottom HUD -->
+                <div class="absolute bottom-3 left-10 right-10 flex items-center justify-between font-mono text-[10px] sm:text-xs text-silver/80 tracking-widest uppercase">
+                    <span>24FPS • 16:9 &amp; 9:16 MASTER</span>
+                    <span class="hidden sm:inline">SHANNU_EDITS // CSM2</span>
+                </div>
+            </div>
+
+            <!-- Hero Typography & CTAs -->
+            <div class="relative z-20 max-w-5xl mx-auto text-center">
+                <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-obsidian/70 backdrop-blur-md border border-gold/30 mb-6">
+                    <span class="w-1.5 h-1.5 rounded-full bg-gold"></span>
+                    <span class="font-mono text-[11px] sm:text-xs uppercase tracking-widest text-goldlight">
+                        shannU_edits // CSM2 Studio
+                    </span>
+                </div>
+
+                <h1 class="font-display font-extrabold text-5xl sm:text-7xl lg:text-8xl tracking-tight leading-[0.98] text-crisp drop-shadow-[0_10px_30px_rgba(0,0,0,0.88)]">
+                    SHANNU
+                </h1>
+                <p class="mt-3 font-display font-semibold text-xl sm:text-3xl tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-crisp via-goldlight to-gold">
+                    BEHIND THE LENS. BUILT FOR GROWTH.
+                </p>
+
+                <!-- Role Tags -->
+                <div class="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3 font-mono text-[11px] sm:text-xs text-silver">
+                    <span class="px-3 py-1 rounded-full bg-obsidian/65 border border-white/10">Photographer</span>
+                    <span class="text-gold">•</span>
+                    <span class="px-3 py-1 rounded-full bg-obsidian/65 border border-white/10">Videographer</span>
+                    <span class="text-gold">•</span>
+                    <span class="px-3 py-1 rounded-full bg-obsidian/65 border border-white/10">Content Creator</span>
+                    <span class="text-gold">•</span>
+                    <span class="px-3 py-1 rounded-full bg-obsidian/65 border border-white/10">Video Editor</span>
+                    <span class="text-gold">•</span>
+                    <span class="px-3 py-1 rounded-full bg-obsidian/65 border border-white/10">Digital Marketer</span>
+                </div>
+
+                <!-- Primary CTAs -->
+                <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <button id="openShowreelBtn" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-gradient-to-r from-gold to-goldlight text-obsidian font-semibold text-sm tracking-wide hover:scale-105 transition-all duration-300 shadow-[0_0_35px_rgba(212,175,55,0.35)]">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        Watch Showreel
+                    </button>
+                    <a href="#work" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-full bg-obsidian/70 backdrop-blur-md text-crisp border border-white/20 hover:border-gold/70 font-medium text-sm tracking-wide transition-all duration-300">
+                        Explore Work
+                        <svg class="w-4 h-4 text-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             3. FIVE PILLARS (3D TILT BENTO GRID)
+        ========================================================== -->
+        <section id="services" class="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div class="reveal mb-14">
+                <p class="font-mono text-xs uppercase tracking-widest text-gold mb-2">// 01. DISCIPLINES</p>
+                <h2 class="font-display font-bold text-3xl sm:text-5xl text-crisp tracking-tight">The Five Pillars</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-6 gap-5">
+                <!-- Pillar 1 -->
+                <div class="reveal tilt-card md:col-span-2 rounded-2xl p-7 flex flex-col justify-between">
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="font-mono text-xs text-gold">01</span>
+                            <svg class="w-6 h-6 text-goldlight" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3" stroke-width="1.5"/></svg>
+                        </div>
+                        <h3 class="font-display font-bold text-xl text-crisp mb-3">Photography</h3>
+                        <p class="text-sm text-silver leading-relaxed">Low-key editorial portraits, luxury product lighting, and atmospheric commercial photography with sculpted shadow depth.</p>
+                    </div>
+                    <div class="relative z-10 mt-6 pt-4 border-t border-white/10 font-mono text-[11px] text-silver/80">
+                        Editorial • Portraits • Commercial
+                    </div>
+                </div>
+
+                <!-- Pillar 2 -->
+                <div class="reveal tilt-card md:col-span-2 rounded-2xl p-7 flex flex-col justify-between">
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="font-mono text-xs text-gold">02</span>
+                            <svg class="w-6 h-6 text-goldlight" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        </div>
+                        <h3 class="font-display font-bold text-xl text-crisp mb-3">Videography &amp; Cinematography</h3>
+                        <p class="text-sm text-silver leading-relaxed">4K brand films, hospitality promos, automotive visuals, and dynamic camera movement engineered for theatrical impact.</p>
+                    </div>
+                    <div class="relative z-10 mt-6 pt-4 border-t border-white/10 font-mono text-[11px] text-silver/80">
+                        4K Cinema • Brand Films • Events
+                    </div>
+                </div>
+
+                <!-- Pillar 3 -->
+                <div class="reveal tilt-card md:col-span-2 rounded-2xl p-7 flex flex-col justify-between">
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="font-mono text-xs text-gold">03</span>
+                            <svg class="w-6 h-6 text-goldlight" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                        </div>
+                        <h3 class="font-display font-bold text-xl text-crisp mb-3">Content Creation &amp; 9:16 Reels</h3>
+                        <p class="text-sm text-silver leading-relaxed">Hook-first vertical storytelling, viral scripting, and high-retention episodic reels tailored for Instagram &amp; YouTube Shorts.</p>
+                    </div>
+                    <div class="relative z-10 mt-6 pt-4 border-t border-white/10 font-mono text-[11px] text-silver/80">
+                        9:16 Vertical • Viral Hooks • Scripting
+                    </div>
+                </div>
+
+                <!-- Pillar 4 -->
+                <div class="reveal tilt-card md:col-span-3 rounded-2xl p-7 flex flex-col justify-between">
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="font-mono text-xs text-gold">04</span>
+                            <svg class="w-6 h-6 text-goldlight" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        </div>
+                        <h3 class="font-display font-bold text-xl text-crisp mb-3">Video Editing &amp; VFX/AI Post</h3>
+                        <p class="text-sm text-silver leading-relaxed">Precision rhythmic cuts, DaVinci Resolve film-emulation color grading, sound design, motion graphics, and generative AI video pipelines.</p>
+                    </div>
+                    <div class="relative z-10 mt-6 pt-4 border-t border-white/10 font-mono text-[11px] text-silver/80">
+                        Color Grading • Sound Design • AI Video Pipelines
+                    </div>
+                </div>
+
+                <!-- Pillar 5 -->
+                <div class="reveal tilt-card md:col-span-3 rounded-2xl p-7 flex flex-col justify-between">
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="font-mono text-xs text-gold">05</span>
+                            <svg class="w-6 h-6 text-goldlight" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+                        </div>
+                        <h3 class="font-display font-bold text-xl text-crisp mb-3">Digital Marketing &amp; Ad Campaigns</h3>
+                        <p class="text-sm text-silver leading-relaxed">Full-funnel Meta &amp; Google Ads strategy, thumb-stopping ad creatives, audience analytics, and conversion optimization that scales ROAS.</p>
+                    </div>
+                    <div class="relative z-10 mt-6 pt-4 border-t border-white/10 font-mono text-[11px] text-silver/80">
+                        Meta Ads • Creative Strategy • ROAS Scaling
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             4. FILTERABLE PORTFOLIO SHOWCASE
+        ========================================================== -->
+        <section id="work" class="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+            <div class="reveal flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+                <div>
+                    <p class="font-mono text-xs uppercase tracking-widest text-gold mb-2">// 02. ARCHIVE</p>
+                    <h2 class="font-display font-bold text-3xl sm:text-5xl text-crisp tracking-tight">Selected Works</h2>
+                </div>
+                <p class="text-sm text-silver max-w-md">
+                    Click any frame to open the Cinema Lightbox with full production specs, role, deliverables, and campaign impact metrics.
+                </p>
+            </div>
+
+            <!-- Filter Tabs -->
+            <div class="reveal flex flex-wrap gap-2.5 mb-10">
+                <button data-filter="all" class="filter-pill px-4 py-2 rounded-full text-xs font-mono uppercase tracking-wider border transition-all bg-gold text-obsidian border-gold font-semibold">All</button>
+                <button data-filter="photography" class="filter-pill px-4 py-2 rounded-full text-xs font-mono uppercase tracking-wider border border-white/15 bg-obsidian/70 text-silver hover:border-gold/50 hover:text-crisp transition-all">Photography</button>
+                <button data-filter="videography" class="filter-pill px-4 py-2 rounded-full text-xs font-mono uppercase tracking-wider border border-white/15 bg-obsidian/70 text-silver hover:border-gold/50 hover:text-crisp transition-all">Videography</button>
+                <button data-filter="reels" class="filter-pill px-4 py-2 rounded-full text-xs font-mono uppercase tracking-wider border border-white/15 bg-obsidian/70 text-silver hover:border-gold/50 hover:text-crisp transition-all">Reels &amp; Content</button>
+                <button data-filter="editing" class="filter-pill px-4 py-2 rounded-full text-xs font-mono uppercase tracking-wider border border-white/15 bg-obsidian/70 text-silver hover:border-gold/50 hover:text-crisp transition-all">Editing</button>
+                <button data-filter="marketing" class="filter-pill px-4 py-2 rounded-full text-xs font-mono uppercase tracking-wider border border-white/15 bg-obsidian/70 text-silver hover:border-gold/50 hover:text-crisp transition-all">Digital Marketing</button>
+            </div>
+
+            <!-- Portfolio Grid -->
+            <div id="portfolioGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- =========================================================
+             5. IMPACT METRICS & TECH STACK
+        ========================================================== -->
+        <section id="impact" class="py-20 px-4 sm:px-6 lg:px-8 bg-surface/75 backdrop-blur-md border-y border-white/10">
+            <div class="max-w-7xl mx-auto">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center lg:text-left mb-14">
+                    <div class="reveal">
+                        <div class="font-display font-extrabold text-3xl sm:text-5xl text-crisp">
+                            <span class="counter" data-target="5.2" data-decimals="1">0</span><span class="text-gold">M+</span>
+                        </div>
+                        <p class="mt-2 font-mono text-xs uppercase tracking-widest text-silver">Views Generated</p>
+                    </div>
+                    <div class="reveal">
+                        <div class="font-display font-extrabold text-3xl sm:text-5xl text-crisp">
+                            <span class="counter" data-target="150">0</span><span class="text-gold">+</span>
+                        </div>
+                        <p class="mt-2 font-mono text-xs uppercase tracking-widest text-silver">Commercial Projects</p>
+                    </div>
+                    <div class="reveal">
+                        <div class="font-display font-extrabold text-3xl sm:text-5xl text-crisp">
+                            <span class="counter" data-target="32">0</span><span class="text-gold">+</span>
+                        </div>
+                        <p class="mt-2 font-mono text-xs uppercase tracking-widest text-silver">Client Campaigns</p>
+                    </div>
+                    <div class="reveal">
+                        <div class="font-display font-extrabold text-3xl sm:text-5xl text-crisp">
+                            <span class="counter" data-target="48">0</span><span class="text-gold">H</span>
+                        </div>
+                        <p class="mt-2 font-mono text-xs uppercase tracking-widest text-silver">Turnaround Speed</p>
+                    </div>
+                </div>
+
+                <!-- Tech Stack Pills -->
+                <div class="reveal pt-8 border-t border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+                    <span class="font-mono text-xs uppercase tracking-widest text-gold">Production &amp; Growth Stack</span>
+                    <div class="flex flex-wrap gap-2.5">
+                        <span class="px-3.5 py-2 rounded-xl bg-obsidian/80 border border-white/10 text-xs font-mono text-crisp hover:border-gold/60 transition-colors">Premiere Pro</span>
+                        <span class="px-3.5 py-2 rounded-xl bg-obsidian/80 border border-white/10 text-xs font-mono text-crisp hover:border-gold/60 transition-colors">After Effects</span>
+                        <span class="px-3.5 py-2 rounded-xl bg-obsidian/80 border border-white/10 text-xs font-mono text-crisp hover:border-gold/60 transition-colors">DaVinci Resolve</span>
+                        <span class="px-3.5 py-2 rounded-xl bg-obsidian/80 border border-white/10 text-xs font-mono text-crisp hover:border-gold/60 transition-colors">Photoshop</span>
+                        <span class="px-3.5 py-2 rounded-xl bg-obsidian/80 border border-white/10 text-xs font-mono text-crisp hover:border-gold/60 transition-colors">Meta Ads</span>
+                        <span class="px-3.5 py-2 rounded-xl bg-obsidian/80 border border-white/10 text-xs font-mono text-crisp hover:border-gold/60 transition-colors">AI Video Tools</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             6. CONTACT / INQUIRY SECTION
+        ========================================================== -->
+        <section id="contact" class="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+                <div class="reveal lg:col-span-5 flex flex-col justify-between">
+                    <div>
+                        <p class="font-mono text-xs uppercase tracking-widest text-gold mb-2">// 03. INITIATE TRANSMISSION</p>
+                        <h2 class="font-display font-bold text-3xl sm:text-5xl text-crisp tracking-tight mb-6">
+                            Let&rsquo;s Shoot &amp; Scale Your Vision.
+                        </h2>
+                        <p class="text-silver text-sm leading-relaxed mb-10">
+                            Available for commercial shoots, high-retention 9:16 reels, VFX/AI post-production, and performance ad campaigns.
+                        </p>
+
+                        <div class="space-y-4 font-mono text-sm">
+                            <div class="flex items-center justify-between py-3 border-b border-white/10">
+                                <span class="text-silver text-xs uppercase">Instagram</span>
+                                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="text-crisp hover:text-gold transition-colors">@shannU_edits</a>
+                            </div>
+                            <div class="flex items-center justify-between py-3 border-b border-white/10">
+                                <span class="text-silver text-xs uppercase">Studio</span>
+                                <span class="text-crisp">CSM2</span>
+                            </div>
+                            <div class="flex items-center justify-between py-3 border-b border-white/10">
+                                <span class="text-silver text-xs uppercase">Email</span>
+                                <a href="mailto:hello@shannuedits.com" class="text-crisp hover:text-gold transition-colors">hello@shannuedits.com</a>
+                            </div>
+                            <div class="flex items-center justify-between py-3 border-b border-white/10">
+                                <span class="text-silver text-xs uppercase">Availability</span>
+                                <span class="text-goldlight">Worldwide // Remote &amp; On-Set</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dark Glassmorphic Form -->
+                <div class="reveal lg:col-span-7 bg-surface/80 backdrop-blur-xl border border-white/10 rounded-2xl p-6 sm:p-10">
+                    <form id="inquiryForm" novalidate class="space-y-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <div>
+                                <label for="name" class="block font-mono text-xs uppercase tracking-wider text-silver mb-2">Your Name *</label>
+                                <input type="text" id="name" required placeholder="Alex Mercer"
+                                    class="w-full px-4 py-3.5 rounded-xl bg-obsidian/85 border border-white/15 text-crisp text-sm placeholder-silver/40 focus:outline-none focus:border-gold transition-colors">
+                            </div>
+                            <div>
+                                <label for="email" class="block font-mono text-xs uppercase tracking-wider text-silver mb-2">Email Address *</label>
+                                <input type="email" id="email" required placeholder="alex@brand.com"
+                                    class="w-full px-4 py-3.5 rounded-xl bg-obsidian/85 border border-white/15 text-crisp text-sm placeholder-silver/40 focus:outline-none focus:border-gold transition-colors">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="service" class="block font-mono text-xs uppercase tracking-wider text-silver mb-2">Project Type *</label>
+                            <select id="service" required
+                                class="w-full px-4 py-3.5 rounded-xl bg-obsidian/85 border border-white/15 text-crisp text-sm focus:outline-none focus:border-gold transition-colors">
+                                <option value="">Select a project type...</option>
+                                <option value="Photography">Editorial / Commercial Photography</option>
+                                <option value="Videography">4K Videography &amp; Brand Film</option>
+                                <option value="Reels & Content">9:16 Reels &amp; Content Creation</option>
+                                <option value="Editing & VFX">Video Editing, Color &amp; AI VFX</option>
+                                <option value="Digital Marketing">Digital Marketing &amp; Paid Ads</option>
+                                <option value="Full Retainer">Full Production + Growth Retainer</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="vision" class="block font-mono text-xs uppercase tracking-wider text-silver mb-2">Project Brief *</label>
+                            <textarea id="vision" rows="4" required placeholder="Share your goals, timeline, and visual references..."
+                                class="w-full px-4 py-3.5 rounded-xl bg-obsidian/85 border border-white/15 text-crisp text-sm placeholder-silver/40 focus:outline-none focus:border-gold transition-colors resize-none"></textarea>
+                        </div>
+
+                        <div id="formError" class="hidden px-4 py-3 rounded-xl bg-rec/15 border border-rec/40 text-rec text-xs font-mono">
+                            Please complete all required fields with a valid email address.
+                        </div>
+
+                        <button type="submit" class="w-full py-4 rounded-xl bg-gradient-to-r from-gold to-goldlight text-obsidian font-mono font-semibold text-xs uppercase tracking-widest hover:brightness-110 transition-all duration-300 shadow-[0_0_25px_rgba(212,175,55,0.25)]">
+                            Transmit Project Brief
+                        </button>
+                    </form>
+
+                    <!-- Confirmation State -->
+                    <div id="formSuccess" class="hidden py-12 text-center">
+                        <div class="w-16 h-16 mx-auto mb-6 rounded-full bg-gold/15 border border-gold/50 flex items-center justify-center">
+                            <svg class="w-8 h-8 text-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                            </svg>
+                        </div>
+                        <p class="font-mono text-xs uppercase tracking-widest text-gold mb-2">STATUS: 200 OK</p>
+                        <h3 class="font-display font-bold text-2xl sm:text-3xl text-crisp mb-3">Transmission Received</h3>
+                        <p class="text-sm text-silver max-w-md mx-auto mb-8">
+                            Your brief is logged. Shannu will review and respond within 24 hours.
+                        </p>
+                        <button id="resetFormBtn" class="px-6 py-2.5 rounded-full border border-white/15 text-xs font-mono uppercase tracking-wider text-silver hover:text-crisp hover:border-gold/50 transition-colors">
+                            Send Another Brief
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FOOTER -->
+        <footer class="py-10 px-4 sm:px-6 lg:px-8 border-t border-white/10 bg-obsidian/85 backdrop-blur-md">
+            <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-silver">
+                <div>&copy; <span id="yearNow">2026</span> SHANNU // shannU_edits // CSM2. All rights reserved.</div>
+                <button id="backToTopBtn" class="inline-flex items-center gap-2 text-silver hover:text-gold transition-colors uppercase tracking-wider">
+                    Back to Top
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                    </svg>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- =========================================================
+         FLOATING DIRECTOR'S STUDIO DOCK ("CAMERA & ME" FRAMING)
+    ========================================================== -->
+    <div class="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+        <!-- Expandable Glassmorphic Framing & Lighting Panel -->
+        <div id="studioPanel" class="hidden w-80 max-w-[calc(100vw-2.5rem)] max-h-[82vh] overflow-y-auto bg-surface/92 backdrop-blur-xl border border-gold/35 rounded-2xl p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-gold"></span>
+                    <span class="font-mono text-xs uppercase tracking-wider text-crisp font-semibold">Director's Studio Dock</span>
+                </div>
+                <button id="closeStudioBtn" aria-label="Close Studio Controls" class="text-silver hover:text-crisp">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Live Photo Uploader (FileReader) -->
+            <div class="mb-4">
+                <label class="block font-mono text-[10px] uppercase tracking-wider text-silver mb-2">Camera &amp; Me Background Photo</label>
+                <label for="bgPhotoUpload" class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-gold/15 border border-gold/45 text-goldlight text-xs font-mono cursor-pointer hover:bg-gold hover:text-obsidian transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    Upload Your Photo
+                </label>
+                <input type="file" id="bgPhotoUpload" accept="image/*" class="hidden">
+            </div>
+
+            <!-- Framing Controls: Zoom, Offset X, Offset Y -->
+            <div class="space-y-3 mb-4 pb-4 border-b border-white/10">
+                <span class="block font-mono text-[10px] uppercase tracking-wider text-gold">Framing</span>
+                <div>
+                    <div class="flex justify-between font-mono text-[11px] text-silver mb-1">
+                        <span>Zoom</span>
+                        <span id="zoomVal" class="text-goldlight">108%</span>
+                    </div>
+                    <input type="range" id="zoomSlider" min="100" max="160" value="108" class="studio-slider w-full">
+                </div>
+                <div>
+                    <div class="flex justify-between font-mono text-[11px] text-silver mb-1">
+                        <span>Horizontal Offset X</span>
+                        <span id="posXVal" class="text-goldlight">50%</span>
+                    </div>
+                    <input type="range" id="posXSlider" min="0" max="100" value="50" class="studio-slider w-full">
+                </div>
+                <div>
+                    <div class="flex justify-between font-mono text-[11px] text-silver mb-1">
+                        <span>Vertical Offset Y</span>
+                        <span id="posYVal" class="text-goldlight">24%</span>
+                    </div>
+                    <input type="range" id="posYSlider" min="0" max="100" value="24" class="studio-slider w-full">
+                </div>
+            </div>
+
+            <!-- Lighting & Grade Controls -->
+            <div class="space-y-3 mb-4 pb-4 border-b border-white/10">
+                <span class="block font-mono text-[10px] uppercase tracking-wider text-gold">Lighting &amp; Atmosphere</span>
+                <div>
+                    <div class="flex justify-between font-mono text-[11px] text-silver mb-1">
+                        <span>Photo Opacity</span>
+                        <span id="opacityVal" class="text-goldlight">56%</span>
+                    </div>
+                    <input type="range" id="opacitySlider" min="10" max="100" value="56" class="studio-slider w-full">
+                </div>
+                <div>
+                    <div class="flex justify-between font-mono text-[11px] text-silver mb-1">
+                        <span>Vignette Darkness</span>
+                        <span id="vignetteVal" class="text-goldlight">86%</span>
+                    </div>
+                    <input type="range" id="vignetteSlider" min="20" max="100" value="86" class="studio-slider w-full">
+                </div>
+                <div>
+                    <div class="flex justify-between font-mono text-[11px] text-silver mb-1">
+                        <span>Atmosphere Blur</span>
+                        <span id="blurVal" class="text-goldlight">0.5px</span>
+                    </div>
+                    <input type="range" id="blurSlider" min="0" max="12" step="0.5" value="0.5" class="studio-slider w-full">
+                </div>
+            </div>
+
+            <!-- 4 Cinema LUT Presets -->
+            <div class="mb-4 pb-4 border-b border-white/10">
+                <span class="block font-mono text-[10px] uppercase tracking-wider text-gold mb-2">Cinema LUT Preset</span>
+                <div class="grid grid-cols-2 gap-2">
+                    <button data-grade="grade-noir" class="grade-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-gold bg-gold/20 text-goldlight">Obsidian Noir</button>
+                    <button data-grade="grade-teal-orange" class="grade-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-white/15 bg-obsidian/70 text-silver hover:text-crisp">Teal &amp; Orange</button>
+                    <button data-grade="grade-golden" class="grade-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-white/15 bg-obsidian/70 text-silver hover:text-crisp">Golden Hour</button>
+                    <button data-grade="grade-mono" class="grade-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-white/15 bg-obsidian/70 text-silver hover:text-crisp">Monochrome</button>
+                </div>
+            </div>
+
+            <!-- 3D Camera Overlay Toggle & Speed -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="font-mono text-[11px] text-crisp">3D Cinema Camera Rig</span>
+                    <button id="toggle3DBtn" type="button" class="px-3 py-1 rounded-full text-[10px] font-mono uppercase bg-gold/20 border border-gold text-goldlight">ON</button>
+                </div>
+                <div>
+                    <div class="flex justify-between font-mono text-[11px] text-silver mb-1">
+                        <span>3D Animation Speed</span>
+                        <span id="speedVal" class="text-goldlight">1.0x</span>
+                    </div>
+                    <input type="range" id="speedSlider" min="0" max="30" value="10" class="studio-slider w-full">
+                </div>
+            </div>
+        </div>
+
+        <!-- Floating Trigger Button -->
+        <button id="toggleStudioBtn" class="inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-surface/90 backdrop-blur-xl border border-gold/50 text-xs font-mono uppercase tracking-wider text-goldlight hover:bg-gold hover:text-obsidian transition-all duration-300 shadow-[0_8px_30px_rgba(0,0,0,0.75)]">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3" stroke-width="2"/></svg>
+            Upload Your Photo (Camera &amp; Me)
+        </button>
+    </div>
+
+    <!-- =========================================================
+         MODAL 1: DARK THEATER SHOWREEL MODAL (WITH LETTERBOXING)
+    ========================================================== -->
+    <div id="showreelModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-obsidian/95 backdrop-blur-xl p-4 sm:p-6">
+        <div class="relative w-full max-w-4xl bg-surface border border-white/15 rounded-2xl overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+                <div class="flex items-center gap-3 font-mono text-xs text-silver">
+                    <span class="w-2 h-2 rounded-full bg-rec rec-dot"></span>
+                    <span>SHANNU_EDITS // 2026 DIRECTOR'S SHOWREEL (4K)</span>
+                </div>
+                <button id="closeShowreelBtn" aria-label="Close Showreel" class="p-2 rounded-lg text-silver hover:text-crisp hover:bg-obsidian transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="bg-black py-6 sm:py-8">
+                <div class="relative aspect-[21/9] bg-obsidian flex flex-col items-center justify-center p-6 text-center overflow-hidden border-y border-white/10">
+                    <img src="https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=1400&q=80"
+                         onerror="this.src='https://placehold.co/1280x540/0C0C0E/D4AF37?text=SHANNU+SHOWREEL+4K'"
+                         alt="Showreel Preview"
+                         class="absolute inset-0 w-full h-full object-cover opacity-40">
+                    <div class="relative z-10 max-w-lg">
+                        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gold/20 border border-gold flex items-center justify-center text-goldlight">
+                            <svg class="w-7 h-7 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        </div>
+                        <h3 class="font-display font-bold text-2xl sm:text-3xl text-crisp mb-1">Cinematic Showreel &mdash; 01:45</h3>
+                        <p class="text-xs sm:text-sm text-silver font-mono">Commercials &bull; 9:16 Reels &bull; VFX &amp; Color Grading</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 2: DARK CINEMA LIGHTBOX CASE STUDY MODAL
+    ========================================================== -->
+    <div id="caseStudyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-obsidian/95 backdrop-blur-xl p-4 sm:p-6 overflow-y-auto">
+        <div class="relative w-full max-w-4xl bg-surface border border-white/15 rounded-2xl overflow-hidden shadow-2xl my-auto">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/10">
+                <span id="modalCategory" class="font-mono text-xs uppercase tracking-widest text-gold">CATEGORY</span>
+                <button id="closeCaseStudyBtn" aria-label="Close Lightbox" class="p-2 rounded-lg text-silver hover:text-crisp hover:bg-obsidian transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-12">
+                <div class="md:col-span-7 bg-obsidian relative min-h-[260px] sm:min-h-[360px]">
+                    <img id="modalImage" src="" alt="Project Preview" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-gradient-to-t from-obsidian/80 via-transparent to-transparent"></div>
+                    <span id="modalFormat" class="absolute bottom-4 left-4 px-3 py-1 rounded-md bg-obsidian/80 border border-white/15 font-mono text-[11px] text-crisp">16:9</span>
+                </div>
+                <div class="md:col-span-5 p-6 sm:p-7 flex flex-col justify-between space-y-5">
+                    <div>
+                        <h3 id="modalTitle" class="font-display font-bold text-2xl text-crisp mb-3">Project Title</h3>
+                        <p id="modalBrief" class="text-sm text-silver leading-relaxed mb-5"></p>
+                        <div class="space-y-3 text-xs font-mono border-t border-white/10 pt-4">
+                            <div>
+                                <span class="text-silver block mb-0.5">ROLE</span>
+                                <span id="modalRole" class="text-crisp"></span>
+                            </div>
+                            <div>
+                                <span class="text-silver block mb-0.5">SPECS &amp; TOOLS</span>
+                                <span id="modalTools" class="text-crisp"></span>
+                            </div>
+                            <div>
+                                <span class="text-silver block mb-0.5">DELIVERABLES &amp; IMPACT</span>
+                                <span id="modalResults" class="text-goldlight"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <a href="#contact" id="modalInquireBtn" class="w-full text-center py-3 rounded-xl bg-gold/15 border border-gold/40 text-goldlight font-mono text-xs uppercase tracking-wider hover:bg-gold hover:text-obsidian transition-colors">
+                        Commission Similar Work
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT: THREE.JS 3D CINEMA CAMERA RIG, STUDIO DOCK, UI
+    ========================================================== -->
+    <script>
+        let threeSpeedMultiplier = 1.0;
+
+        /**
+         * Build Procedural 3D Cinema Camera Rig + Aperture Ring + Bokeh Particles
+         */
+        function initThreeJS() {
+            const canvas = document.getElementById('webglCanvas');
+            if (!canvas || typeof THREE === 'undefined') return;
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 0.2, 9.2);
+
+            const renderer = new THREE.WebGLRenderer({
+                canvas: canvas,
+                alpha: true,
+                antialias: true,
+                powerPreference: 'high-performance'
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(0x000000, 0);
+
+            // Dynamic Gold + Steel-Blue Rim Lighting
+            scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+
+            const goldRimLight = new THREE.PointLight(0xD4AF37, 3.8, 30);
+            goldRimLight.position.set(5, 4, 6);
+            scene.add(goldRimLight);
+
+            const blueRimLight = new THREE.PointLight(0x38BDF8, 2.8, 30);
+            blueRimLight.position.set(-6, -2.5, 5);
+            scene.add(blueRimLight);
+
+            const topWarmLight = new THREE.PointLight(0xF5D061, 1.8, 22);
+            topWarmLight.position.set(1, 6, -3);
+            scene.add(topWarmLight);
+
+            // Materials
+            const obsidianBodyMat = new THREE.MeshStandardMaterial({
+                color: 0x101014,
+                metalness: 0.82,
+                roughness: 0.32
+            });
+            const gunmetalMat = new THREE.MeshStandardMaterial({
+                color: 0x26262E,
+                metalness: 0.9,
+                roughness: 0.24
+            });
+            const goldMetalMat = new THREE.MeshStandardMaterial({
+                color: 0xD4AF37,
+                metalness: 0.94,
+                roughness: 0.2
+            });
+            const opticalGlassMat = new THREE.MeshStandardMaterial({
+                color: 0x1E3A5F,
+                emissive: 0x0C2340,
+                emissiveIntensity: 0.65,
+                metalness: 0.96,
+                roughness: 0.06,
+                transparent: true,
+                opacity: 0.88
+            });
+            const recLedMat = new THREE.MeshStandardMaterial({
+                color: 0xE50914,
+                emissive: 0xE50914,
+                emissiveIntensity: 2.2,
+                roughness: 0.2
+            });
+
+            // Root Rig positioned gracefully on the right/background space
+            const cameraRig = new THREE.Group();
+            cameraRig.position.set(window.innerWidth < 768 ? 0 : 2.35, 0.1, -0.8);
+            cameraRig.rotation.set(0.12, -0.45, 0.04);
+            scene.add(cameraRig);
+
+            // 1. Matte Obsidian Cinema Camera Body
+            const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.3, 2.1), obsidianBodyMat);
+            cameraRig.add(bodyMesh);
+
+            // Side Gold Accent Rails
+            const railGeo = new THREE.BoxGeometry(1.76, 0.08, 1.8);
+            const topRail = new THREE.Mesh(railGeo, goldMetalMat);
+            topRail.position.set(0, 0.56, 0);
+            cameraRig.add(topRail);
+
+            // Rear V-Mount Battery Pack
+            const battery = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.0, 0.55), gunmetalMat);
+            battery.position.set(0, 0, -1.28);
+            cameraRig.add(battery);
+
+            // 2. Top Handle & Rod Bridge
+            const handleGroup = new THREE.Group();
+            const handleFrontPost = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.45, 0.22), gunmetalMat);
+            handleFrontPost.position.set(0, 0.86, 0.55);
+            const handleBackPost = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.45, 0.22), gunmetalMat);
+            handleBackPost.position.set(0, 0.86, -0.55);
+            const handleBar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 1.65), obsidianBodyMat);
+            handleBar.position.set(0, 1.08, 0.08);
+            handleGroup.add(handleFrontPost, handleBackPost, handleBar);
+            cameraRig.add(handleGroup);
+
+            // 3. Multi-Ring Telephoto / Cinema Lens Assembly (pointing +Z)
+            const lensBarrelGroup = new THREE.Group();
+            lensBarrelGroup.position.set(0, 0, 1.05);
+            cameraRig.add(lensBarrelGroup);
+
+            const lensBase = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.9, 40), gunmetalMat);
+            lensBase.rotation.x = Math.PI / 2;
+            lensBase.position.z = 0.45;
+            lensBarrelGroup.add(lensBase);
+
+            const lensMid = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.6, 0.85, 40), obsidianBodyMat);
+            lensMid.rotation.x = Math.PI / 2;
+            lensMid.position.z = 1.25;
+            lensBarrelGroup.add(lensMid);
+
+            // Metallic Gold Focus & Iris Gear Rings
+            const focusRing = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.045, 16, 60), goldMetalMat);
+            focusRing.position.z = 0.95;
+            lensBarrelGroup.add(focusRing);
+
+            const irisRing = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.038, 16, 60), goldMetalMat);
+            irisRing.position.z = 1.48;
+            lensBarrelGroup.add(irisRing);
+
+            // Glowing Optical Front Glass Element
+            const frontGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 40), opticalGlassMat);
+            frontGlass.rotation.x = Math.PI / 2;
+            frontGlass.position.z = 1.68;
+            lensBarrelGroup.add(frontGlass);
+
+            // 4. Matte Box Hood around front lens
+            const matteBoxGroup = new THREE.Group();
+            matteBoxGroup.position.set(0, 0, 1.78);
+            const mbTop = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.06, 0.55), obsidianBodyMat);
+            mbTop.position.set(0, 0.62, 0.15);
+            mbTop.rotation.x = -0.18;
+            const mbBottom = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.06, 0.45), obsidianBodyMat);
+            mbBottom.position.set(0, -0.62, 0.1);
+            const mbLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.25, 0.48), obsidianBodyMat);
+            mbLeft.position.set(-0.8, 0, 0.12);
+            const mbRight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.25, 0.48), obsidianBodyMat);
+            mbRight.position.set(0.8, 0, 0.12);
+            matteBoxGroup.add(mbTop, mbBottom, mbLeft, mbRight);
+            lensBarrelGroup.add(matteBoxGroup);
+
+            // 5. Pulsing Red REC Tally LED
+            const recLed = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 16), recLedMat);
+            recLed.position.set(0.68, 0.48, 1.06);
+            cameraRig.add(recLed);
+
+            // 6. Floating Rotating Aperture Blades Ring orbiting the Camera Rig
+            const apertureRingGroup = new THREE.Group();
+            apertureRingGroup.position.set(0, 0, 0.5);
+            const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.028, 16, 90), goldMetalMat);
+            apertureRingGroup.add(outerHalo);
+
+            const bladeGeo = new THREE.BoxGeometry(0.5, 0.11, 0.025);
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                const blade = new THREE.Mesh(bladeGeo, i % 2 === 0 ? goldMetalMat : gunmetalMat);
+                blade.position.set(Math.cos(angle) * 2.18, Math.sin(angle) * 2.18, 0);
+                blade.rotation.z = angle + 0.45;
+                apertureRingGroup.add(blade);
+            }
+            cameraRig.add(apertureRingGroup);
+
+            // 7. ~300 Drifting Golden & Silver Dust / Bokeh Particles
+            const particleCount = 300;
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+            const cGold = new THREE.Color(0xD4AF37);
+            const cSilver = new THREE.Color(0xE4E4E7);
+
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 22;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 16;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 14;
+                const c = Math.random() > 0.35 ? cGold : cSilver;
+                colors[i * 3] = c.r;
+                colors[i * 3 + 1] = c.g;
+                colors[i * 3 + 2] = c.b;
+            }
+
+            const particleGeo = new THREE.BufferGeometry();
+            particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            particleGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const particles = new THREE.Points(particleGeo, new THREE.PointsMaterial({
+                size: 0.055,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.72
+            }));
+            scene.add(particles);
+
+            // Mouse Parallax & Scroll-Linked Depth Tracking
+            let targetMouseX = 0, targetMouseY = 0;
+            let currentMouseX = 0, currentMouseY = 0;
+            let scrollProgress = 0;
+            const bgPhotoWrapper = document.getElementById('bgPhotoWrapper');
+
+            window.addEventListener('mousemove', (e) => {
+                targetMouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+                targetMouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+                if (bgPhotoWrapper) {
+                    bgPhotoWrapper.style.transform = `translate3d(${-targetMouseX * 14}px, ${-targetMouseY * 10}px, 0)`;
+                }
+            });
+
+            window.addEventListener('scroll', () => {
+                const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+                scrollProgress = window.scrollY / maxScroll;
+            }, { passive: true });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                cameraRig.position.x = window.innerWidth < 768 ? 0 : 2.35;
+            });
+
+            // 60FPS Animation Loop
+            const clock = new THREE.Clock();
+            function animate() {
+                requestAnimationFrame(animate);
+                const delta = clock.getDelta();
+                const elapsed = clock.getElapsedTime();
+                const spd = threeSpeedMultiplier;
+
+                currentMouseX += (targetMouseX - currentMouseX) * 0.05;
+                currentMouseY += (targetMouseY - currentMouseY) * 0.05;
+
+                // Graceful floating + mouse/scroll orbit on 3D Cinema Camera Rig
+                cameraRig.position.y = Math.sin(elapsed * 0.8) * 0.22 - scrollProgress * 1.1;
+                cameraRig.rotation.y = -0.45 + currentMouseX * 0.42 + scrollProgress * 1.35;
+                cameraRig.rotation.x = 0.12 + currentMouseY * 0.28 + scrollProgress * 0.3;
+
+                // Rotate orbiting aperture blades ring & lens rings
+                apertureRingGroup.rotation.z -= delta * 0.28 * spd;
+                focusRing.rotation.z += delta * 0.4 * spd;
+
+                // Pulse REC tally LED
+                recLedMat.emissiveIntensity = 1.2 + Math.sin(elapsed * 4.5) * 1.1;
+
+                // Camera depth & particles drift
+                camera.position.z = 9.2 - scrollProgress * 1.8;
+                camera.position.x = currentMouseX * 0.45;
+                camera.position.y = 0.2 - currentMouseY * 0.3;
+                camera.lookAt(0, 0, 0);
+
+                particles.rotation.y += delta * 0.03 * spd;
+                particles.rotation.x = currentMouseY * 0.08;
+
+                goldRimLight.position.x = Math.cos(elapsed * 0.45) * 6;
+                blueRimLight.position.y = Math.sin(elapsed * 0.35) * 5;
+
+                renderer.render(scene, camera);
+            }
+            animate();
+        }
+
+        /**
+         * Attach Smooth 3D Perspective Tilt + Metallic Gold Sheen to Cards
+         */
+        function bindTiltCards() {
+            document.querySelectorAll('.tilt-card').forEach(card => {
+                card.addEventListener('mousemove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    const rotateX = ((y - rect.height / 2) / (rect.height / 2)) * -6.5;
+                    const rotateY = ((x - rect.width / 2) / (rect.width / 2)) * 6.5;
+
+                    card.style.setProperty('--mouse-x', `${x}px`);
+                    card.style.setProperty('--mouse-y', `${y}px`);
+                    card.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-3px)`;
+                });
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = 'perspective(900px) rotateX(0deg) rotateY(0deg) translateY(0px)';
+                });
+            });
+        }
+
+        window.onload = function () {
+            initThreeJS();
+
+            // 1. Dynamic Year
+            document.getElementById('yearNow').textContent = new Date().getFullYear();
+
+            // 2. Live 24FPS SMPTE Timecode
+            const smpteEl = document.getElementById('smpteClock');
+            let frameCount = 0;
+            const pad = (n) => String(n).padStart(2, '0');
+            setInterval(() => {
+                frameCount++;
+                const frames = frameCount % 24;
+                const totalSeconds = Math.floor(frameCount / 24);
+                smpteEl.textContent = `${pad(Math.floor(totalSeconds / 3600) % 24)}:${pad(Math.floor(totalSeconds / 60) % 60)}:${pad(totalSeconds % 60)}:${pad(frames)}`;
+            }, 1000 / 24);
+
+            // 3. Mobile Menu
+            const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+            const mobileMenu = document.getElementById('mobileMenu');
+            const menuIconOpen = document.getElementById('menuIconOpen');
+            const menuIconClose = document.getElementById('menuIconClose');
+
+            const toggleMobileMenu = () => {
+                mobileMenu.classList.toggle('hidden');
+                menuIconOpen.classList.toggle('hidden');
+                menuIconClose.classList.toggle('hidden');
+            };
+            mobileMenuBtn.addEventListener('click', toggleMobileMenu);
+            document.querySelectorAll('.mobile-link').forEach(link => {
+                link.addEventListener('click', () => {
+                    if (!mobileMenu.classList.contains('hidden')) toggleMobileMenu();
+                });
+            });
+
+            // 4. Director's Studio Dock (Upload Photo via FileReader, Framing, LUTs, 3D Toggle)
+            const studioPanel = document.getElementById('studioPanel');
+            const toggleStudioBtn = document.getElementById('toggleStudioBtn');
+            const closeStudioBtn = document.getElementById('closeStudioBtn');
+            const hudUploadTrigger = document.getElementById('hudUploadTrigger');
+            const bgPhotoUpload = document.getElementById('bgPhotoUpload');
+            const bgPhotoImg = document.getElementById('bgPhotoImg');
+            const webglCanvas = document.getElementById('webglCanvas');
+
+            toggleStudioBtn.addEventListener('click', () => studioPanel.classList.toggle('hidden'));
+            closeStudioBtn.addEventListener('click', () => studioPanel.classList.add('hidden'));
+            hudUploadTrigger.addEventListener('click', () => {
+                studioPanel.classList.remove('hidden');
+                bgPhotoUpload.click();
+            });
+
+            bgPhotoUpload.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    bgPhotoImg.style.display = 'block';
+                    bgPhotoImg.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+
+            // Framing Sliders
+            document.getElementById('zoomSlider').addEventListener('input', (e) => {
+                document.getElementById('zoomVal').textContent = `${e.target.value}%`;
+                document.documentElement.style.setProperty('--bg-zoom', (e.target.value / 100).toFixed(2));
+            });
+            document.getElementById('posXSlider').addEventListener('input', (e) => {
+                document.getElementById('posXVal').textContent = `${e.target.value}%`;
+                document.documentElement.style.setProperty('--bg-pos-x', `${e.target.value}%`);
+            });
+            document.getElementById('posYSlider').addEventListener('input', (e) => {
+                document.getElementById('posYVal').textContent = `${e.target.value}%`;
+                document.documentElement.style.setProperty('--bg-pos-y', `${e.target.value}%`);
+            });
+
+            // Lighting & Grade Sliders
+            document.getElementById('opacitySlider').addEventListener('input', (e) => {
+                document.getElementById('opacityVal').textContent = `${e.target.value}%`;
+                document.documentElement.style.setProperty('--bg-opacity', (e.target.value / 100).toFixed(2));
+            });
+            document.getElementById('vignetteSlider').addEventListener('input', (e) => {
+                document.getElementById('vignetteVal').textContent = `${e.target.value}%`;
+                document.documentElement.style.setProperty('--vignette-strength', (e.target.value / 100).toFixed(2));
+            });
+            document.getElementById('blurSlider').addEventListener('input', (e) => {
+                document.getElementById('blurVal').textContent = `${e.target.value}px`;
+                document.documentElement.style.setProperty('--bg-blur', `${e.target.value}px`);
+            });
+
+            // Cinema LUT Presets
+            document.querySelectorAll('.grade-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.grade-btn').forEach(b => {
+                        b.classList.remove('border-gold', 'bg-gold/20', 'text-goldlight');
+                        b.classList.add('border-white/15', 'bg-obsidian/70', 'text-silver');
+                    });
+                    btn.classList.remove('border-white/15', 'bg-obsidian/70', 'text-silver');
+                    btn.classList.add('border-gold', 'bg-gold/20', 'text-goldlight');
+
+                    bgPhotoImg.classList.remove('grade-noir', 'grade-teal-orange', 'grade-golden', 'grade-mono');
+                    bgPhotoImg.classList.add(btn.dataset.grade);
+                });
+            });
+
+            // 3D Overlay Toggle & Speed
+            let is3DEnabled = true;
+            const toggle3DBtn = document.getElementById('toggle3DBtn');
+            toggle3DBtn.addEventListener('click', () => {
+                is3DEnabled = !is3DEnabled;
+                webglCanvas.style.opacity = is3DEnabled ? '1' : '0';
+                toggle3DBtn.textContent = is3DEnabled ? 'ON' : 'OFF';
+                toggle3DBtn.classList.toggle('border-gold', is3DEnabled);
+                toggle3DBtn.classList.toggle('bg-gold/20', is3DEnabled);
+                toggle3DBtn.classList.toggle('text-goldlight', is3DEnabled);
+                toggle3DBtn.classList.toggle('border-white/20', !is3DEnabled);
+                toggle3DBtn.classList.toggle('text-silver', !is3DEnabled);
+            });
+
+            document.getElementById('speedSlider').addEventListener('input', (e) => {
+                const val = (e.target.value / 10).toFixed(1);
+                document.getElementById('speedVal').textContent = `${val}x`;
+                threeSpeedMultiplier = parseFloat(val);
+            });
+
+            // 5. Portfolio Showcase Data
+            const projects = [
+                {
+                    id: 1,
+                    title: "Vasu Fashions &mdash; Metallic Gold Logo Reveal &amp; Commercial",
+                    category: "videography",
+                    categoryLabel: "Videography",
+                    format: "16:9 CINEMA",
+                    aspectClass: "aspect-video",
+                    image: "https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=1000&q=80",
+                    brief: "Luxury dark-gold brand identity reveal and high-contrast commercial visual suite crafted for festive campaign positioning.",
+                    role: "Creative Director, Cinematographer &amp; Editor",
+                    tools: "4K Cinema Rig, After Effects, Premiere Pro, DaVinci Resolve",
+                    results: "3.2x boost in campaign recall &bull; 4K broadcast masters"
+                },
+                {
+                    id: 2,
+                    title: "Berolss Cafe &mdash; Atmospheric 9:16 Promo Reel",
+                    category: "reels",
+                    categoryLabel: "Reels &amp; Content",
+                    format: "9:16 REEL",
+                    aspectClass: "aspect-[4/5]",
+                    image: "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=900&q=80",
+                    brief: "Sensory-driven vertical promo reel capturing pour-over textures, warm amber lighting, and rhythmic sound design.",
+                    role: "Cinematographer, Sound Designer &amp; Colorist",
+                    tools: "Sony 4K Pipeline, Premiere Pro, DaVinci Resolve",
+                    results: "180K+ organic views &bull; 42% increase in weekend footfall"
+                },
+                {
+                    id: 3,
+                    title: "Coastal Dawn &amp; Low-Key Studio Portraits",
+                    category: "photography",
+                    categoryLabel: "Photography",
+                    format: "EDITORIAL STILLS",
+                    aspectClass: "aspect-[4/5]",
+                    image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=80",
+                    brief: "Intimate editorial portrait series shot at blue hour and in low-key studio lighting, emphasizing sculptural shadow depth.",
+                    role: "Lead Photographer &amp; Retoucher",
+                    tools: "35mm F1.4, Lightroom Classic, Photoshop",
+                    results: "Featured across 4 digital lookbooks &bull; Print-ready RAWs"
+                },
+                {
+                    id: 4,
+                    title: "9:16 Episodic AI &amp; VFX Reels",
+                    category: "editing",
+                    categoryLabel: "Editing",
+                    format: "9:16 VFX EDIT",
+                    aspectClass: "aspect-[4/5]",
+                    image: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=900&q=80",
+                    brief: "High-retention episodic short-form content blending generative AI visual scenes, speed-ramping, and kinetic captions.",
+                    role: "Lead Video Editor &amp; AI Pipeline Director",
+                    tools: "Generative AI Video Tools, After Effects, Premiere Pro",
+                    results: "1.4M+ cumulative reach &bull; 68% 3-second hook retention"
+                },
+                {
+                    id: 5,
+                    title: "Local Brand Growth &amp; Paid Meta Ad Campaigns",
+                    category: "marketing",
+                    categoryLabel: "Digital Marketing",
+                    format: "PERFORMANCE ADS",
+                    aspectClass: "aspect-video",
+                    image: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1000&q=80",
+                    brief: "End-to-end creative strategy and Meta/Google Ads execution pairing thumb-stopping video hooks with tight audience targeting.",
+                    role: "Performance Marketer &amp; Creative Strategist",
+                    tools: "Meta Ads Manager, Google Analytics, Creative A/B Testing",
+                    results: "4.6x average ROAS &bull; 38% lower CPA across 6-month sprint"
+                },
+                {
+                    id: 6,
+                    title: "Moody Night Street &amp; Automotive Visuals",
+                    category: "photography",
+                    categoryLabel: "Photography",
+                    format: "16:9 COLOR GRADE",
+                    aspectClass: "aspect-video",
+                    image: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1000&q=80",
+                    brief: "After-hours automotive and urban street visual study utilizing wet-asphalt reflections and halation film emulation.",
+                    role: "Photographer &amp; Colorist",
+                    tools: "Lightroom, DaVinci Resolve, Photoshop",
+                    results: "Custom LUT pack developed &bull; 95K+ saves across socials"
+                }
+            ];
+
+            const portfolioGrid = document.getElementById('portfolioGrid');
+
+            const renderProjects = (filter = 'all') => {
+                const filtered = filter === 'all' ? projects : projects.filter(p => p.category === filter);
+                portfolioGrid.innerHTML = filtered.map(p => `
+                    <article data-id="${p.id}" class="project-card tilt-card group cursor-pointer rounded-2xl overflow-hidden flex flex-col">
+                        <div class="relative ${p.aspectClass} overflow-hidden bg-obsidian">
+                            <img src="${p.image}"
+                                 onerror="this.src='https://placehold.co/800x600/0C0C0E/D4AF37?text=${encodeURIComponent(p.categoryLabel)}'"
+                                 alt="${p.title}"
+                                 loading="lazy"
+                                 class="w-full h-full object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500">
+                            <div class="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/20 to-transparent"></div>
+                            <span class="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-md bg-obsidian/80 backdrop-blur-sm border border-white/15 font-mono text-[10px] uppercase tracking-wider text-goldlight">
+                                ${p.format}
+                            </span>
+                        </div>
+                        <div class="relative z-10 p-5 flex-1 flex flex-col justify-between">
+                            <div>
+                                <p class="font-mono text-[11px] uppercase tracking-wider text-silver mb-1.5">${p.categoryLabel}</p>
+                                <h3 class="font-display font-bold text-lg text-crisp group-hover:text-goldlight transition-colors leading-snug">
+                                    ${p.title}
+                                </h3>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs font-mono text-silver">
+                                <span>Open Lightbox</span>
+                                <span class="text-gold group-hover:translate-x-1 transition-transform">&rarr;</span>
+                            </div>
+                        </div>
+                    </article>
+                `).join('');
+
+                bindTiltCards();
+
+                document.querySelectorAll('.project-card').forEach(card => {
+                    card.addEventListener('click', () => {
+                        const project = projects.find(item => item.id === Number(card.dataset.id));
+                        if (project) openCaseStudy(project);
+                    });
+                });
+            };
+
+            renderProjects();
+
+            document.querySelectorAll('.filter-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-pill').forEach(b => {
+                        b.classList.remove('bg-gold', 'text-obsidian', 'border-gold', 'font-semibold');
+                        b.classList.add('bg-obsidian/70', 'text-silver', 'border-white/15');
+                    });
+                    btn.classList.remove('bg-obsidian/70', 'text-silver', 'border-white/15');
+                    btn.classList.add('bg-gold', 'text-obsidian', 'border-gold', 'font-semibold');
+                    renderProjects(btn.dataset.filter);
+                });
+            });
+
+            // 6. Modals (Showreel & Case Study)
+            const showreelModal = document.getElementById('showreelModal');
+            document.getElementById('openShowreelBtn').addEventListener('click', () => {
+                showreelModal.classList.remove('hidden');
+                showreelModal.classList.add('flex');
+                document.body.style.overflow = 'hidden';
+            });
+            const closeShowreel = () => {
+                showreelModal.classList.add('hidden');
+                showreelModal.classList.remove('flex');
+                document.body.style.overflow = '';
+            };
+            document.getElementById('closeShowreelBtn').addEventListener('click', closeShowreel);
+            showreelModal.addEventListener('click', (e) => { if (e.target === showreelModal) closeShowreel(); });
+
+            const caseStudyModal = document.getElementById('caseStudyModal');
+            const openCaseStudy = (p) => {
+                document.getElementById('modalCategory').textContent = p.categoryLabel;
+                document.getElementById('modalTitle').textContent = p.title;
+                document.getElementById('modalBrief').textContent = p.brief;
+                document.getElementById('modalRole').textContent = p.role;
+                document.getElementById('modalTools').textContent = p.tools;
+                document.getElementById('modalResults').textContent = p.results;
+                document.getElementById('modalFormat').textContent = p.format;
+                const img = document.getElementById('modalImage');
+                img.src = p.image;
+                img.onerror = () => { img.src = `https://placehold.co/900x600/0C0C0E/D4AF37?text=${encodeURIComponent(p.categoryLabel)}`; };
+
+                caseStudyModal.classList.remove('hidden');
+                caseStudyModal.classList.add('flex');
+                document.body.style.overflow = 'hidden';
+            };
+            const closeCaseStudy = () => {
+                caseStudyModal.classList.add('hidden');
+                caseStudyModal.classList.remove('flex');
+                document.body.style.overflow = '';
+            };
+            document.getElementById('closeCaseStudyBtn').addEventListener('click', closeCaseStudy);
+            document.getElementById('modalInquireBtn').addEventListener('click', closeCaseStudy);
+            caseStudyModal.addEventListener('click', (e) => { if (e.target === caseStudyModal) closeCaseStudy(); });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeShowreel();
+                    closeCaseStudy();
+                }
+            });
+
+            // 7. Scroll Reveal & Counters
+            const revealObserver = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                        revealObserver.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1 });
+            document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+            const counterObserver = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const el = entry.target;
+                        const target = parseFloat(el.dataset.target);
+                        const decimals = parseInt(el.dataset.decimals || '0', 10);
+                        const start = performance.now();
+                        const tick = (now) => {
+                            const progress = Math.min((now - start) / 1400, 1);
+                            const eased = 1 - Math.pow(1 - progress, 3);
+                            el.textContent = (target * eased).toFixed(decimals);
+                            if (progress < 1) requestAnimationFrame(tick);
+                        };
+                        requestAnimationFrame(tick);
+                        counterObserver.unobserve(el);
+                    }
+                });
+            }, { threshold: 0.5 });
+            document.querySelectorAll('.counter').forEach(el => counterObserver.observe(el));
+
+            // 8. Contact Form Validation
+            const inquiryForm = document.getElementById('inquiryForm');
+            const formError = document.getElementById('formError');
+            const formSuccess = document.getElementById('formSuccess');
+
+            inquiryForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('name').value.trim();
+                const email = document.getElementById('email').value.trim();
+                const service = document.getElementById('service').value;
+                const vision = document.getElementById('vision').value.trim();
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+                if (!name || !emailRegex.test(email) || !service || !vision) {
+                    formError.classList.remove('hidden');
+                    return;
+                }
+                formError.classList.add('hidden');
+                inquiryForm.classList.add('hidden');
+                formSuccess.classList.remove('hidden');
+            });
+
+            document.getElementById('resetFormBtn').addEventListener('click', () => {
+                inquiryForm.reset();
+                formSuccess.classList.add('hidden');
+                inquiryForm.classList.remove('hidden');
+            });
+
+            // 9. Back to Top
+            document.getElementById('backToTopBtn').addEventListener('click', () => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        };
+    </script>
+</body>
+</html>
